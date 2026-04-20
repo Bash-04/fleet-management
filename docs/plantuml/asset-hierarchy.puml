@@ -1,0 +1,74 @@
+@startuml asset-hierarchy
+skinparam backgroundColor #FAFAFA
+skinparam defaultFontName "IBM Plex Sans"
+skinparam ClassBorderColor #3a6b8a
+skinparam ClassBackgroundColor #EBF3FA
+skinparam ClassFontColor #1a1a1a
+skinparam ArrowColor #3a6b8a
+skinparam ArrowThickness 1.5
+skinparam classFontSize 12
+
+hide empty members
+
+class "Asset<T>" as Asset {
+  + id: String
+  + name: String
+  + type: String
+  + attributes: AttributeMap
+  + location: GeoJSONPoint
+  + notes: String
+}
+
+class VehicleAsset {
+  + location: GeoJSONPoint
+  + IMEI: String
+  + lastContact: Date
+  + modelNumber: String
+  + direction: Integer (°)
+}
+
+class CarAsset {
+  + color: ColourRGB [opt]
+  + modelYear: Integer [opt]
+  + licensePlate: String [opt]
+  + «239» ignitionOn: Boolean
+  + «240» movement: Boolean
+  + «16» odometer: Double (m)
+  + sp: Double (km/h)
+  + alt: Double (m)
+  + sat: Double
+  + pr: Double
+  + evt: Double [opt]
+}
+
+class TeltonikaConfigurationAsset {
+  + Enabled: Boolean
+  + deviceIMEIWhitelist: String[]
+  + CheckForValidIMEI: Boolean
+  + StorePayloads: Boolean
+  + defaultModelNumber: String
+  + command: String
+  + response: String
+}
+
+class TeltonikaModelConfigurationAsset {
+  + modelNumber: String
+  + TeltonikaParameterData: TeltonikaParameter[]
+  + TeltonikaParameterMap: Map<Integer, TeltonikaParameter>
+}
+
+Asset <|-- VehicleAsset
+VehicleAsset <|-- CarAsset
+Asset <|-- TeltonikaConfigurationAsset
+Asset <|-- TeltonikaModelConfigurationAsset
+
+CarAsset ..> TeltonikaModelConfigurationAsset : modelNumber lookup
+TeltonikaConfigurationAsset ..> TeltonikaModelConfigurationAsset : defaultModelNumber
+
+note bottom of CarAsset
+  Attribute IDs «239», «240», «16»
+  are Teltonika AVL I/O element IDs
+  defined in the device parameter spec.
+end note
+
+@enduml

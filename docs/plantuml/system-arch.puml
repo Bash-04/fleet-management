@@ -1,0 +1,82 @@
+@startuml system-arch
+skinparam backgroundColor #FAFAFA
+skinparam defaultFontName "IBM Plex Sans"
+skinparam ArrowColor #3a6b8a
+skinparam ArrowThickness 1.5
+
+skinparam component {
+  BackgroundColor #EBF3FA
+  BorderColor #3a6b8a
+  FontColor #1a1a1a
+}
+
+skinparam database {
+  BackgroundColor #EBF3FA
+  BorderColor #3a6b8a
+  FontColor #1a1a1a
+}
+
+skinparam rectangle {
+  BackgroundColor #F4F9EE
+  BorderColor #4a7a3a
+  FontColor #1a1a1a
+}
+
+skinparam cloud {
+  BackgroundColor #FFF8E8
+  BorderColor #a07a20
+  FontColor #1a1a1a
+}
+
+skinparam actor {
+  BorderColor #3a6b8a
+  FontColor #1a1a1a
+}
+
+left to right direction
+
+actor "Operator" as op
+cloud "Teltonika GPS Devices\n(FMC003, etc.)" as devices
+
+rectangle "Docker Stack" {
+
+  component "HAProxy\n(openremote/proxy)\nports 80, 443, 8883" as proxy
+
+  rectangle "OpenRemote Manager" {
+    component "REST API" as rest
+    component "MQTT Broker\n(ActiveMQ Artemis)" as mqtt
+    component "TeltonikaMQTTHandler" as handler
+    component "AssetProcessingService" as aps
+    component "AssetStorageService" as ass
+    component "AssetDatapointService" as ads
+  }
+
+  database "PostgreSQL" as db
+  component "Keycloak\n(Identity Provider)" as kc
+
+  component "Lit Web Components App\n/ React App" as ui
+}
+
+op --> proxy : HTTPS
+devices --> proxy : MQTTS (8883)
+
+proxy --> rest : HTTP
+proxy --> mqtt : MQTT
+
+rest --> kc : OAuth2 token validation
+mqtt --> handler : onPublish()
+
+handler --> aps : AttributeEvent
+handler --> ass : AssetQuery / persist CarAsset
+handler --> ads : store datapoints
+
+aps --> db
+ass --> db
+ads --> db
+
+kc --> db
+
+ui --> rest : REST API calls
+op --> ui : browser
+
+@enduml

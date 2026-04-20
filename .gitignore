@@ -8,6 +8,7 @@ bin-release/
 [Tt]mp/
 
 # Other files and folders
+.direnv/
 .settings/
 .gradle/
 .vagrant/
@@ -54,3 +55,4 @@ local.properties
 *.tsbuildinfo
 *~
 *.tar.gz
+*.pdf

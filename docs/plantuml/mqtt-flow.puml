@@ -1,0 +1,60 @@
+@startuml mqtt-flow
+skinparam backgroundColor #FAFAFA
+skinparam defaultFontName "IBM Plex Sans"
+skinparam ParticipantBorderColor #3a6b8a
+skinparam ParticipantBackgroundColor #EBF3FA
+skinparam ParticipantFontColor #1a1a1a
+skinparam SequenceArrowColor #3a6b8a
+skinparam SequenceArrowThickness 1.5
+skinparam SequenceLifeLineBorderColor #3a6b8a
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #a07a20
+skinparam sequenceFontSize 11
+
+participant "Teltonika\nDevice" as dev
+participant "MQTT Broker\n(ActiveMQ)" as broker
+participant "TeltonikaMQTTHandler" as handler
+participant "TeltonikaPayloadFactory" as factory
+participant "AssetStorageService" as ass
+participant "AssetProcessingService" as aps
+participant "AssetDatapointService" as ads
+
+dev -> broker : PUBLISH\n{realm}/{clientId}/teltonika/{IMEI}/data\n[binary AVL payload]
+broker -> handler : onPublish(topic, payload)
+
+handler -> handler : extract IMEI from topic
+
+alt first connection from this IMEI
+  handler -> ass : query by IMEI
+  ass --> handler : not found
+  handler -> ass : merge(new CarAsset(UUID(IMEI)))
+  note right of handler
+    UUID is deterministic:
+    derived from IMEI hash so
+    reconnections resolve to
+    the same asset.
+  end note
+else known device
+  handler -> ass : query by IMEI
+  ass --> handler : existing CarAsset
+end
+
+handler -> factory : getPayload(payload, modelConfig)
+factory -> factory : parse binary AVL record\n(timestamp, GPS, I/O elements)
+factory --> handler : TeltonikaDataPayload
+
+loop for each attribute in payload
+  handler -> aps : dispatch(AttributeEvent)
+  aps -> ass : persist attribute value
+end
+
+opt StorePayloads = true
+  handler -> ads : upsertValues(assetId, attributes)
+end
+
+alt ignition state changed
+  handler -> handler : calculate trip session duration
+  handler -> aps : dispatch(AssetStateDuration event)
+end
+
+@enduml
